@@ -116,7 +116,7 @@ async def check_admin_password(message: types.Message, state: FSMContext):
         builder = InlineKeyboardBuilder()
         builder.button(
             text="🛠 Django Admin Panelni ochish",
-            web_app=WebAppInfo(url=f"{DJANGO_URL}/admin/"),
+            web_app=WebAppInfo(url=f"{DJANGO_URL}/admin"),
         )
         await message.answer(
             "✅ <b>Parol to‘g‘ri!</b>\n\n"
