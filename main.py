@@ -17,18 +17,18 @@ from aiogram.types import (
     KeyboardButton,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from dotenv import load_dotenv
 
 # ---------------- SOZLAMALAR ----------------
 load_dotenv()
 TOKEN = os.getenv("BOT_TOKEN")
 ORDERS_GROUP_ID = int(os.getenv("ORDERS_GROUP_ID", "-1004481951922"))
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "barchinoy2027")  # .env ga qo'shib qo'y
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "barchinoy2027")
 
-# Render.com dagi Django sayting manzili
-DJANGO_URL = os.getenv("DJANGO_URL", "https://onrender.com")
-# Botning o'zi turgan Render Webhook manzili
-BOT_WEBHOOK_URL = os.getenv("BOT_WEBHOOK_URL", "https://onrender.com")
+# URL larning oxiridagi ortiqcha '/' belgisini avtomatik olib tashlaymiz
+DJANGO_URL = os.getenv("DJANGO_URL", "https://onrender.com").rstrip("/")
+BOT_WEBHOOK_URL = os.getenv("BOT_WEBHOOK_URL", "https://onrender.com").rstrip("/")
 WEBHOOK_PATH = f"/webhook/{TOKEN}"
 
 BOUTIQUE_LAT = 40.76131161416723
@@ -52,7 +52,7 @@ def money(n) -> str:
 
 def get_main_menu():
     builder = InlineKeyboardBuilder()
-    builder.button(text="🛍️ Mahsulotlar katalogi", web_app=WebAppInfo(url=DJANGO_URL))
+    builder.button(text="🛍️ Mahsulotlar katalogi", web_app=WebAppInfo(url=f"{DJANGO_URL}/"))
     builder.button(text="📍 Butik manzili", callback_data="boutique_location")
     builder.button(text="📞 Aloqa / Murojaat", callback_data="contact")
     builder.button(text="ℹ️ Butik haqida", callback_data="about")
@@ -105,7 +105,6 @@ async def ask_admin_password(callback: types.CallbackQuery, state: FSMContext):
 @dp.message(AdminAuth.waiting_for_password)
 async def check_admin_password(message: types.Message, state: FSMContext):
     entered_pass = message.text.strip() if message.text else ""
-    # Xavfsizlik uchun yozilgan parol xabarini darhol o'chiramiz
     try:
         await message.delete()
     except Exception:
@@ -114,9 +113,10 @@ async def check_admin_password(message: types.Message, state: FSMContext):
     if entered_pass == ADMIN_PASSWORD:
         await state.clear()
         builder = InlineKeyboardBuilder()
+        # Django admin panel uchun oxirida '/' bo'lishi shart
         builder.button(
             text="🛠 Django Admin Panelni ochish",
-            web_app=WebAppInfo(url=f"{DJANGO_URL}/admin"),
+            web_app=WebAppInfo(url=f"{DJANGO_URL}/admin/"),
         )
         await message.answer(
             "✅ <b>Parol to‘g‘ri!</b>\n\n"
@@ -179,7 +179,6 @@ async def confirm_order_handler(callback: types.CallbackQuery):
     order_id = callback.data.split("_")[-1]
     seller_name = f"@{callback.from_user.username}" if callback.from_user.username else callback.from_user.full_name
 
-    # Django backendga so'rov yuborib, ombordagi mahsulot sonini kamaytiramiz
     try:
         async with aiohttp.ClientSession() as session:
             async with session.post(f"{DJANGO_URL}/api/orders/{order_id}/confirm/") as resp:
@@ -204,7 +203,6 @@ def main():
     dp.startup.register(on_startup)
     app = web.Application()
     SimpleRequestHandler(dispatcher=dp, bot=bot).register(app, path=WEBHOOK_PATH)
-    # UptimeRobot ping qilishi uchun (Render uyquga ketmasligi uchun)
     app.router.add_get("/", lambda request: web.Response(text="Barchinoy Boutique Bot ishlayapti!"))
     setup_application(app, dp, bot=bot)
     port = int(os.environ.get("PORT", 8080))
@@ -212,5 +210,4 @@ def main():
 
 
 if __name__ == "__main__":
-    from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
     main()
